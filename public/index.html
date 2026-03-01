@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LinkedIn Post Preview Agent</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h1>LinkedIn Post Preview Agent</h1>
+      <p class="subtitle">Create a detailed, engaging revenue-focused LinkedIn post preview using OpenAI.</p>
+
+      <form id="preview-form" class="card">
+        <label>
+          Main Input / Topic
+          <textarea id="topic" name="topic" rows="4" placeholder="Example: We reduced sales cycle time by 22% using better discovery workflows" required></textarea>
+        </label>
+
+        <div class="grid">
+          <label>
+            Audience
+            <input id="audience" name="audience" placeholder="SaaS founders and revenue leaders" />
+          </label>
+          <label>
+            Goal
+            <input id="goal" name="goal" placeholder="Generate qualified inbound conversations" />
+          </label>
+          <label>
+            Tone
+            <input id="tone" name="tone" placeholder="Confident, practical, human" />
+          </label>
+          <label>
+            Call to Action
+            <input id="cta" name="cta" placeholder="Ask readers for their approach" />
+          </label>
+        </div>
+
+        <button id="submit-btn" type="submit">Generate Preview</button>
+      </form>
+
+      <section class="card output">
+        <h2>Post Preview</h2>
+        <p id="status" class="status">Fill the form and generate a preview.</p>
+        <div id="image-wrap" class="image-wrap hidden" aria-live="polite">
+          <img id="preview-image" alt="AI-generated LinkedIn post visual" />
+        </div>
+        <pre id="preview" class="preview"></pre>
+      </section>
+    </main>
+
+    <script src="/script.js"></script>
+  </body>
+</html>
