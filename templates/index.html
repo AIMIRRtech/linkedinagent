@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Post Preview Generator</title>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+      background: #f3f2ee;
+      color: #000000e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px 64px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+      width: 100%;
+      max-width: 720px;
+    }
+    header svg { flex-shrink: 0; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #0a66c2; }
+    header p  { font-size: 0.9rem; color: #666; margin-top: 2px; }
+
+    /* ── Form card ── */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 720px;
+    }
+
+    .form-group { margin-bottom: 18px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #444; }
+    input[type="text"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #d0d0d0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: border-color .2s;
+      font-family: inherit;
+      resize: vertical;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #0a66c2;
+      box-shadow: 0 0 0 3px rgba(10,102,194,.12);
+    }
+    .hint { font-size: 0.77rem; color: #888; margin-top: 4px; }
+
+    .row { display: flex; gap: 16px; }
+    .row .form-group { flex: 1; }
+
+    button[type="submit"] {
+      width: 100%;
+      padding: 12px;
+      background: #0a66c2;
+      color: #fff;
+      border: none;
+      border-radius: 24px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, opacity .2s;
+    }
+    button[type="submit"]:hover { background: #004182; }
+    button[type="submit"]:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* ── Error banner ── */
+    #error-banner {
+      display: none;
+      background: #fde8e8;
+      border-left: 4px solid #e00;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-top: 16px;
+      font-size: 0.9rem;
+      color: #c00;
+    }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Preview section ── */
+    #preview-section { display: none; margin-top: 32px; width: 100%; max-width: 720px; }
+    #preview-section h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 14px; color: #444; }
+
+    /* LinkedIn post card */
+    .li-card {
+      background: #fff;
+      border: 1px solid #e0dfdc;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.08);
+      padding: 20px 24px 16px;
+    }
+
+    /* Author row */
+    .li-author { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .li-avatar {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: linear-gradient(135deg, #0a66c2 0%, #00a0dc 100%);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .li-author-info .li-name { font-weight: 700; font-size: 0.95rem; }
+    .li-author-info .li-title { font-size: 0.8rem; color: #666; margin-top: 2px; }
+    .li-author-info .li-time { font-size: 0.75rem; color: #999; margin-top: 1px; }
+    .li-globe { font-size: 0.75rem; color: #999; }
+
+    /* Post body */
+    .li-body {
+      font-size: 0.95rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      color: #000000cc;
+      max-height: 320px;
+      overflow: hidden;
+      position: relative;
+    }
+    .li-body.expanded { max-height: none; }
+    .li-fade {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 60px;
+      background: linear-gradient(transparent, #fff);
+    }
+
+    .see-more-btn {
+      background: none; border: none; cursor: pointer;
+      color: #666; font-size: 0.9rem; font-weight: 600; padding: 6px 0;
+      display: block; margin-top: 6px;
+    }
+    .see-more-btn:hover { color: #000; }
+
+    /* Reactions bar */
+    .li-reactions {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #e0dfdc;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; color: #666;
+    }
+    .reaction-icons { display: flex; }
+    .reaction-icons span { margin-left: -4px; font-size: 1rem; }
+
+    /* Action buttons */
+    .li-actions {
+      margin-top: 4px;
+      display: flex; gap: 4px;
+    }
+    .li-action-btn {
+      flex: 1; padding: 8px 4px; background: none; border: none;
+      border-radius: 4px; cursor: pointer; font-size: 0.83rem; font-weight: 600;
+      color: #666; display: flex; align-items: center; justify-content: center; gap: 5px;
+      transition: background .15s;
+    }
+    .li-action-btn:hover { background: #f3f2ee; color: #000; }
+
+    /* Copy button */
+    .copy-btn {
+      margin-top: 14px;
+      width: 100%; padding: 10px;
+      background: #f3f2ee; border: 1px solid #d0d0d0;
+      border-radius: 24px; cursor: pointer;
+      font-size: 0.9rem; font-weight: 600; color: #444;
+      transition: background .2s;
+    }
+    .copy-btn:hover { background: #e3e2de; }
+    .copy-btn.copied { background: #dcfce7; border-color: #86efac; color: #166534; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header ── -->
+  <header>
+    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+      <rect width="40" height="40" rx="8" fill="#0a66c2"/>
+      <path d="M10 15h5v15h-5zM12.5 13a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zM20 15h4.8v2.05h.07C25.56 15.6 27.4 15 29.4 15c5.15 0 6.1 3.4 6.1 7.8V30h-5v-6.2c0-1.88-.04-4.3-2.62-4.3-2.63 0-3.03 2.05-3.03 4.17V30H20V15z" fill="#fff"/>
+    </svg>
+    <div>
+      <h1>LinkedIn Post Preview Generator</h1>
+      <p>Enter your topic and your OpenAI key — get a revenue-ready LinkedIn post instantly.</p>
+    </div>
+  </header>
+
+  <!-- ── Input form ── -->
+  <div class="card">
+    <form id="gen-form" autocomplete="off">
+
+      <div class="form-group">
+        <label for="api-key">OpenAI API Key <span style="color:#c00">*</span></label>
+        <input type="password" id="api-key" placeholder="sk-…" required />
+        <p class="hint">Your key is sent directly to OpenAI and never stored.</p>
+      </div>
+
+      <div class="form-group">
+        <label for="topic">Post Topic / Brief <span style="color:#c00">*</span></label>
+        <textarea id="topic" rows="4"
+          placeholder="e.g. 'Why AI is transforming B2B sales and how revenue teams can leverage it in 2025'" required></textarea>
+      </div>
+
+      <div class="row">
+        <div class="form-group">
+          <label for="author-name">Your Name</label>
+          <input type="text" id="author-name" placeholder="Jane Smith" />
+        </div>
+        <div class="form-group">
+          <label for="author-title">Your Title / Role</label>
+          <input type="text" id="author-title" placeholder="VP of Revenue at Acme Corp" />
+        </div>
+      </div>
+
+      <button type="submit" id="submit-btn">
+        ✨ Generate LinkedIn Post
+      </button>
+
+      <div id="error-banner"></div>
+    </form>
+  </div>
+
+  <!-- ── Preview ── -->
+  <div id="preview-section">
+    <h2>📋 Your Post Preview</h2>
+    <div class="li-card">
+      <div class="li-author">
+        <div class="li-avatar" id="avatar-initials">JD</div>
+        <div class="li-author-info">
+          <div class="li-name" id="preview-name">Jane Smith</div>
+          <div class="li-title" id="preview-title">VP of Revenue at Acme Corp</div>
+          <div class="li-time">Just now · <span class="li-globe">🌐</span></div>
+        </div>
+      </div>
+
+      <div class="li-body" id="post-body"></div>
+      <button class="see-more-btn" id="see-more-btn" style="display:none">…see more</button>
+
+      <div class="li-reactions">
+        <div class="reaction-icons">
+          <span>👍</span><span>❤️</span><span>💡</span>
+        </div>
+        Be the first to react
+      </div>
+
+      <div class="li-actions">
+        <button class="li-action-btn">👍 Like</button>
+        <button class="li-action-btn">💬 Comment</button>
+        <button class="li-action-btn">🔁 Repost</button>
+        <button class="li-action-btn">📤 Send</button>
+      </div>
+    </div>
+
+    <button class="copy-btn" id="copy-btn">📋 Copy Post Text</button>
+  </div>
+
+  <script>
+    const form        = document.getElementById("gen-form");
+    const submitBtn   = document.getElementById("submit-btn");
+    const errorBanner = document.getElementById("error-banner");
+    const previewSec  = document.getElementById("preview-section");
+    const postBody    = document.getElementById("post-body");
+    const seeMoreBtn  = document.getElementById("see-more-btn");
+    const copyBtn     = document.getElementById("copy-btn");
+    let fullPostText  = "";
+
+    function initials(name) {
+      return name.trim().split(/\s+/).slice(0, 2)
+        .map(w => w[0].toUpperCase()).join("") || "?";
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBanner.style.display = "none";
+      previewSec.style.display  = "none";
+
+      const apiKey     = document.getElementById("api-key").value.trim();
+      const topic      = document.getElementById("topic").value.trim();
+      const authorName = document.getElementById("author-name").value.trim() || "Your Name";
+      const authorTitle= document.getElementById("author-title").value.trim();
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner"></span>Generating…';
+
+      try {
+        const res  = await fetch("/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ api_key: apiKey, topic, author_name: authorName, author_title: authorTitle }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.error || "An unexpected error occurred.");
+          return;
+        }
+
+        fullPostText = data.post;
+        renderPreview(data.post, data.author_name, data.author_title);
+      } catch (err) {
+        showError("Network error: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = "✨ Generate LinkedIn Post";
+      }
+    });
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = "block";
+    }
+
+    function renderPreview(post, name, title) {
+      document.getElementById("preview-name").textContent  = name;
+      document.getElementById("preview-title").textContent = title;
+      document.getElementById("avatar-initials").textContent = initials(name);
+
+      postBody.classList.remove("expanded");
+
+      // Show "see more" only when text overflows
+      seeMoreBtn.style.display = "none";
+      postBody.innerHTML = `<span>${escHtml(post)}</span>`;
+
+      // Check overflow after render
+      requestAnimationFrame(() => {
+        if (postBody.scrollHeight > postBody.clientHeight + 4) {
+          seeMoreBtn.style.display = "block";
+          postBody.innerHTML = `<span>${escHtml(post)}</span><div class="li-fade"></div>`;
+        }
+      });
+
+      previewSec.style.display = "block";
+      previewSec.scrollIntoView({ behavior: "smooth", block: "start" });
+      copyBtn.textContent = "📋 Copy Post Text";
+      copyBtn.classList.remove("copied");
+    }
+
+    seeMoreBtn.addEventListener("click", () => {
+      postBody.classList.add("expanded");
+      // Remove fade overlay
+      const fade = postBody.querySelector(".li-fade");
+      if (fade) fade.remove();
+      seeMoreBtn.style.display = "none";
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(fullPostText);
+        copyBtn.textContent = "✅ Copied!";
+        copyBtn.classList.add("copied");
+        setTimeout(() => {
+          copyBtn.textContent = "📋 Copy Post Text";
+          copyBtn.classList.remove("copied");
+        }, 2500);
+      } catch {
+        copyBtn.textContent = "Select the text above to copy manually.";
+      }
+    });
+
+    function escHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>");
+    }
+  </script>
+</body>
+</html>
